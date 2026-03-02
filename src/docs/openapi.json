@@ -1,0 +1,658 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "EQuorient API",
+    "description": "AI-powered EQ coaching platform API for high-performing leaders",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:1337/v1",
+      "description": "Local development server"
+    }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Register a new user account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateUserRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/UserResponse" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "409": {
+            "description": "Email already in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string", "example": "DUPLICATE_ERROR" },
+                        "message": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login and receive tokens",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "headers": {
+              "Set-Cookie": {
+                "description": "httpOnly refreshToken cookie (7 days)",
+                "schema": { "type": "string" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "400": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Refresh access token using cookie",
+        "responses": {
+          "200": {
+            "description": "New access token issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout and clear refresh token cookie",
+        "responses": {
+          "200": { "description": "Logged out" }
+        }
+      }
+    },
+    "/users": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "Create a new user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateUserRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/UserResponse" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/users/{userId}": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Get user by ID",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "MongoDB ObjectId of the user"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/User" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/users/{userId}/profile": {
+      "put": {
+        "tags": ["Users"],
+        "summary": "Update user profile (onboarding)",
+        "security": [{ "BearerAuth": [] }],
+        "description": "Submit onboarding responses and EQ assessment data. Calculates domain scores automatically.",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "MongoDB ObjectId of the user"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateProfileRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "_id": { "type": "string" },
+                        "onboardingComplete": { "type": "boolean" },
+                        "profile": { "$ref": "#/components/schemas/Profile" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/conversations": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Create new conversation",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["userId"],
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "description": "MongoDB ObjectId of the user",
+                    "example": "6984d17e12bf668e62a97b3f"
+                  },
+                  "title": {
+                    "type": "string",
+                    "example": "Career growth discussion"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Conversation created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Conversation" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/conversations/{conversationId}": {
+      "get": {
+        "tags": ["Conversations"],
+        "summary": "Get conversation with messages",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "MongoDB ObjectId of the conversation"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conversation with messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Conversation" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Conversations"],
+        "summary": "Delete conversation",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "MongoDB ObjectId of the conversation"
+          }
+        ],
+        "responses": {
+          "204": { "description": "Conversation deleted" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/conversations/user/{userId}": {
+      "get": {
+        "tags": ["Conversations"],
+        "summary": "List conversations by user",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "MongoDB ObjectId of the user"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of conversations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ConversationSummary" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Send message and get AI response",
+        "security": [{ "BearerAuth": [] }],
+        "description": "Sends a user message to the AI coach and returns both the user message and AI assistant response. Messages are saved to the conversation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["conversationId", "content"],
+                "properties": {
+                  "conversationId": {
+                    "type": "string",
+                    "description": "MongoDB ObjectId of the conversation",
+                    "example": "6984d17e12bf668e62a97b3f"
+                  },
+                  "content": {
+                    "type": "string",
+                    "example": "How can I handle difficult feedback?"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Message sent and AI response received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "userMessage": { "$ref": "#/components/schemas/Message" },
+                        "assistantMessage": { "$ref": "#/components/schemas/Message" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "example": "user@example.com" },
+          "password": { "type": "string", "minLength": 1, "example": "securepass123" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "accessToken": { "type": "string" },
+              "user": {
+                "type": "object",
+                "properties": {
+                  "_id": { "type": "string" },
+                  "email": { "type": "string" },
+                  "username": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "CreateUserRequest": {
+        "type": "object",
+        "required": ["email", "username", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "example": "user@example.com" },
+          "username": { "type": "string", "example": "johndoe" },
+          "password": { "type": "string", "minLength": 6, "example": "securepass123" },
+          "phoneNumber": { "type": "string", "pattern": "^\\+[1-9]\\d{7,14}$", "example": "+12025551234", "description": "E.164 format" }
+        }
+      },
+      "UserResponse": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string", "example": "6984d17e12bf668e62a97b3f" },
+          "email": { "type": "string" },
+          "username": { "type": "string" },
+          "onboardingComplete": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "email": { "type": "string" },
+          "username": { "type": "string" },
+          "phoneNumber": { "type": "string" },
+          "onboardingComplete": { "type": "boolean" },
+          "profile": { "$ref": "#/components/schemas/Profile" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "properties": {
+          "primaryReason": { "type": "string", "description": "Why user is seeking coaching" },
+          "leadershipScope": { "type": "string", "description": "User's leadership scope/level" },
+          "currentStruggles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 2,
+            "description": "Top struggles (max 2)"
+          },
+          "archetype": { "type": "string", "description": "Leadership archetype" },
+          "tonePreference": { "type": "string", "description": "Preferred coaching tone" },
+          "personalLeadership": {
+            "type": "object",
+            "properties": {
+              "steadiness": { "type": "integer", "minimum": 1, "maximum": 3 },
+              "awareness": { "type": "integer", "minimum": 1, "maximum": 3 },
+              "recovery": { "type": "integer", "minimum": 1, "maximum": 3 }
+            }
+          },
+          "peopleLeadership": {
+            "type": "object",
+            "properties": {
+              "conflictConfidence": { "type": "integer", "minimum": 1, "maximum": 3 },
+              "difficultConversations": { "type": "integer", "minimum": 1, "maximum": 3 },
+              "trustBuilding": { "type": "integer", "minimum": 1, "maximum": 3 }
+            }
+          },
+          "performanceLeadership": {
+            "type": "object",
+            "properties": {
+              "decisionClarity": { "type": "integer", "minimum": 1, "maximum": 3 },
+              "prioritization": { "type": "integer", "minimum": 1, "maximum": 3 },
+              "followThrough": { "type": "integer", "minimum": 1, "maximum": 3 }
+            }
+          },
+          "guidanceMode": { "type": "string", "description": "User's focus area for coaching" }
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "primaryReason": { "type": "string" },
+          "leadershipScope": { "type": "string" },
+          "currentStruggles": { "type": "array", "items": { "type": "string" } },
+          "archetype": { "type": "string" },
+          "tonePreference": { "type": "string" },
+          "personalLeadership": { "type": "object" },
+          "peopleLeadership": { "type": "object" },
+          "performanceLeadership": { "type": "object" },
+          "domainScores": {
+            "type": "object",
+            "properties": {
+              "personal": { "$ref": "#/components/schemas/DomainScore" },
+              "people": { "$ref": "#/components/schemas/DomainScore" },
+              "performance": { "$ref": "#/components/schemas/DomainScore" }
+            }
+          },
+          "guidanceMode": { "type": "string" }
+        }
+      },
+      "DomainScore": {
+        "type": "object",
+        "properties": {
+          "score": { "type": "number" },
+          "band": {
+            "type": "string",
+            "enum": ["True North", "Functional", "Magnetic Interference"]
+          }
+        }
+      },
+      "ConversationSummary": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "title": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "userId": { "type": "string" },
+          "title": { "type": "string" },
+          "messages": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Message" }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "role": { "type": "string", "enum": ["user", "assistant"] },
+          "content": { "type": "string" },
+          "timestamp": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "responses": {
+      "ValidationError": {
+        "description": "Validation error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string", "example": "VALIDATION_ERROR" },
+                    "message": { "type": "string" },
+                    "details": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid authentication token",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string", "example": "UNAUTHORIZED" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string", "example": "NOT_FOUND" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
